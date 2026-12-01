@@ -1,5 +1,5 @@
 import { recordings } from './extended.mjs';
-import { attachAudio, stopAudio } from './audio.mjs';
+import { attachAudio, stopAudio } from './audio.mjs?v=full-20261201';
 import { moduleRoute, checkpointStatus } from './journey.mjs?v=full-20261201';
 
 const guide=[
@@ -65,7 +65,7 @@ export function mountExamEnglish(root,{variant,stage,progress,save,legacy}) {
  const tag=()=>'<h2 tabindex="-1">English for Spanish Exams · '+stage+'</h2>';
  let language='';
  let round=0;
- try{language=localStorage.getItem('jc-e01-support')??'';}catch{}
+ try{language=sessionStorage.getItem('jc-e01-support')??'';}catch{}
  const links=()=>'<div class="actions"><button type="button" data-old>'+ (variant==='dual'?'Mixed English and Spanish practice':'Original E01 practice')+'</button></div>';
  const bindLegacy=()=>{box.querySelector('[data-old]').onclick=()=>{stopAudio();legacy();};};
  const complete=()=>{if(!progress.stages.includes(stage))progress.stages.push(stage);save(progress);};
@@ -79,7 +79,7 @@ export function mountExamEnglish(root,{variant,stage,progress,save,legacy}) {
    const refresh=()=>{
      box.querySelector('[data-glossary]').innerHTML=(full?'<h3>Question words and instructions</h3>':'')+'<ul>'+guide.map(([en,hint,ro,sr])=>'<li><b>'+en+'</b> — '+hint+(language==='ro'?'<br><span lang="ro">'+ro+'</span>':language==='sr'?'<br><span lang="sr-Latn">'+sr+'</span>':'')+'</li>').join('')+'</ul>';
    };
-   select.onchange=()=>{language=select.value;try{localStorage.setItem('jc-e01-support',language);}catch{}refresh();};
+   select.onchange=()=>{language=select.value;try{sessionStorage.setItem('jc-e01-support',language);}catch{}refresh();};
    refresh();
  }
  function run(items,set=null,review=false){
