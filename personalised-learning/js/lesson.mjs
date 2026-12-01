@@ -68,7 +68,8 @@ export function mountLesson(root, { variant, stage, progress, save }) {
     let example = 0;
     function model() {
       const id = ids[example];
-      const q = clipQuestions(id,variant,'Learn')[1];
+      const qs = clipQuestions(id,variant,'Learn');
+      const q = qs[0].label.includes('date') ? qs[1] : qs[0];
       card.innerHTML = `<h2 tabindex="-1">Learn</h2>${intro}
         <ol><li>Read the question. Is it asking for a date, weather, a name, an order or a time?</li>
         <li>Listen once for the situation. On the next listen, find the words around the clue.</li>
@@ -99,7 +100,8 @@ export function mountLesson(root, { variant, stage, progress, save }) {
     const practise = stage === 'Practise';
     const play = stage === 'Play';
     const withChoices = play || (practise && (counter % ids.length === 0 || guided && counter % ids.length === 1));
-    card.innerHTML = `<h2 tabindex="-1">${play ? 'Play · Forecast desk' : stage}</h2>${intro}
+    const playTitle = clipInfo(id).date ? 'Play · Forecast desk' : 'Play · Organiser’s desk';
+    card.innerHTML = `<h2 tabindex="-1">${play ? playTitle : stage}</h2>${intro}
       <p class="meta">Clip ${counter % ids.length + 1} of ${ids.length}</p>
       ${practise ? choicesKind + '<p data-kind-note class="meta" role="status"></p>' : ''}
       ${player(practise || play)}${practise && (withChoices || guided) ? glossary(variant) : ''}
@@ -166,11 +168,18 @@ export function mountLesson(root, { variant, stage, progress, save }) {
         <p class="meta">${mode === 'independent' ? 'Independent listening · three plays per clip' : mode === 'supported' ? 'Transcript-supported practice' : 'Review · no new checkpoint result'}</p>
         <form>${fields(questions, false, false)}${player(mode !== 'independent')}
         ${mode === 'independent' ? '' : transcript(id)}
-        <button type="submit">${n===0 ? 'Continue to recording 2' : 'Submit checkpoint'}</button></form>`;
-      audio(id,{limit: mode === 'independent' ? 3 : undefined});
+        <button type="submit">${n===0 ? 'Continue to recording 2' : 'Submit checkpoint'}</button>
+        <div data-listen-first role="status" class="meta"></div></form>`;
+      let heard = false;
+      audio(id,{limit: mode === 'independent' ? 3 : undefined, onStart(){ heard = true; }});
       focusCard();
       card.querySelector('form').addEventListener('submit', event => {
         event.preventDefault();
+        if (mode === 'independent' && !heard) {
+          card.querySelector('[data-listen-first]').innerHTML = biling('Play the recording before submitting.', 'Escucha la grabación antes de entregar.');
+          card.querySelector('[data-play]:not(:disabled)')?.focus();
+          return;
+        }
         collected.push({ id, questions, results: evaluate(event.currentTarget, questions) });
         stopAudio();
         if (n===0) { n++; step(); return; }
