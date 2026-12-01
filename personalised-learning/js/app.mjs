@@ -1,7 +1,7 @@
 import { catalogue, stages, supportFor, demoPlans, defaultPlan } from './catalogue.mjs';
 import { parseRoute, parsePlan, planRoute, planSlug, moduleRoute, checkpointStatus, cleanProgress, stageRecommendation, studentSummary } from './journey.mjs?v=full-20261201';
 import { blankState, openStorage } from './storage.mjs';
-import { moduleRegistry, isAvailable } from './modules.mjs?v=full-20261201';
+import { moduleRegistry, isAvailable } from './modules.mjs?v=exam-english-20261201';
 import { stopAudio } from './audio.mjs?v=full-20261201';
 
 const root = document.getElementById('main');
@@ -15,7 +15,9 @@ const key = (id,variant) => id + '~' + variant;
 function lookup(id,variant) {
   const progress = cleanProgress(state.progress[key(id,variant)], moduleRegistry[id].setIds(variant));
   const rule=moduleRegistry[id].settings?.(variant) ?? {target:supportFor(id,variant).target,total:6,required:2};
-  const status=checkpointStatus(progress.results,rule.target,rule.required);
+  const allStatus=checkpointStatus(progress.results.filter(r=>!r.set.startsWith('E01-ENG-')),rule.target,rule.required);
+  const englishStatus=checkpointStatus(progress.results.filter(r=>r.set.startsWith('E01-ENG-')),4);
+  const status=englishStatus.achieved?englishStatus:allStatus;
   const samples=new Set(progress.results.filter(r=>r.mode===(rule.baseline?'baseline':'draft')).map(r=>r.set)).size;
   const finished=rule.review||rule.baseline?samples>=rule.required:status.achieved;
   const stretch=id==='l02'&&checkpointStatus(progress.results,5).achieved;
@@ -53,7 +55,7 @@ function library() {
       const first = Object.keys(mod.variants)[0];
       return `<article class="card ${ready ? 'available' : ''}"><p class="eyebrow">${id.toUpperCase()} · ${mod.route}</p>
         <span class="status ${ready ? 'good' : ''}">${ready ? 'Available' : 'Planned'}</span><h2>${mod.title}</h2><p>${mod.objective}</p>
-        <div class="actions">${ready ? moduleLink(id,first,'Open module') : action(moduleRoute(id,first),'View objective','secondary')}</div></article>`;
+        <div class="actions">${id==='e01'?moduleLink(id,'english','English for Spanish Exams'):''}${ready ? moduleLink(id,first,'Open module') : action(moduleRoute(id,first),'View objective','secondary')}</div></article>`;
     }).join('')}</div>`;
 }
 function journey(invalid) {
@@ -84,7 +86,7 @@ function journey(invalid) {
            <p class="meta">${support.explanation}</p>
            ${ready ? `<progress value="${value}" max="5" aria-label="Stages completed"></progress><p class="meta">${value}/5 stages · ${p.rule.review||p.rule.baseline?p.samples+'/'+p.rule.required+' samples recorded':p.checks+'/'+p.rule.required+' independent checks passed'}</p>
                <details><summary>My activities</summary><ul>${stages.map(s => `<li><a href="${moduleRoute(id,v,s)}">${s} · ${moduleRegistry[id].activities(v)[s]}</a>${p.stages.includes(s) ? ' · Complete' : ''}</li>`).join('')}</ul></details>
-               ${moduleLink(id,v,'Open lesson',stageRecommendation(p))}` : '<p class="meta">Activities will appear when this module opens.</p>'}
+               ${moduleLink(id,v,'Open lesson',stageRecommendation(p))}${id==='e01'&&['dual','english'].includes(v)?' '+moduleLink(id,v,'English for Spanish Exams','Learn'):''}` : '<p class="meta">Activities will appear when this module opens.</p>'}
           </div></li>`;
        }).join('')}</ol></section>` :
        `<section class="panel"><h2>Open your journey link</h2><p>Use your personal link to load your priorities. You can also start the pilot or try a sample journey.</p>
