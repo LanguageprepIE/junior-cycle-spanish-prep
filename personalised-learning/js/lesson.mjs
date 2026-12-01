@@ -1,7 +1,7 @@
 import { clipInfo, activityPool, checkpointSets, clipQuestions, isMixed, usesTransactions, scoreResponse, weatherWords } from './l01.mjs';
 import { stages, supportFor } from './catalogue.mjs';
-import { checkpointStatus, moduleRoute } from './journey.mjs';
-import { attachAudio, stopAudio } from './audio.mjs';
+import { checkpointStatus, moduleRoute } from './journey.mjs?v=full-20261201';
+import { attachAudio, stopAudio } from './audio.mjs?v=full-20261201';
 
 const biling = (en, es) => `<p>${en}<strong class="es-line" lang="es">${es}</strong></p>`;
 const transcript = id => `<details><summary>Transcript / <span lang="es">Transcripción</span></summary><p lang="es">${clipInfo(id).script}</p></details>`;
