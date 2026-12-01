@@ -1,11 +1,12 @@
 import { clipInfo } from './l01.mjs';
+import { recordings } from './extended.mjs';
 
 const packs = new Map();
 const urls = new Map();
 
 async function asset(id) {
   if (urls.has(id)) return urls.get(id);
-  const number = clipInfo(id).pack;
+  const number = (recordings[id] ?? clipInfo(id)).pack;
   if (!packs.has(number)) {
     const file = new URL('../assets/audio-' + number + '.json', import.meta.url);
     packs.set(number, fetch(file).then(response => {
