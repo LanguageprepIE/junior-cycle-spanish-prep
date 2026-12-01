@@ -1,3 +1,4 @@
+import { mountExamEnglish, englishSetIds, englishActivities } from './exam-english.mjs';
 import { catalogue } from './catalogue.mjs';
 import { mountSkill, settings, identifiers, isWriting } from './skill-lessons.mjs';
 import { mountLesson } from './lesson.mjs?v=full-20261201';
@@ -23,10 +24,15 @@ export const isAvailable = id => Object.prototype.hasOwnProperty.call(moduleRegi
 
 for(const id of Object.keys(catalogue).filter(id=>id!=='l01')){
   moduleRegistry[id]={
-    mount(root, options){mountSkill(root,{id,...options});},
-    setIds: variant=>identifiers(id,variant),
+    mount(root, options){
+      const legacy=()=>mountSkill(root,{id,...options});
+      if(id==='e01'&&['dual','english'].includes(options.variant))mountExamEnglish(root,{...options,legacy});
+      else legacy();
+    },
+    setIds: variant=>[...identifiers(id,variant),...(id==='e01'&&['dual','english'].includes(variant)?englishSetIds:[])],
     settings: variant=>settings(id,variant),
     activities(variant) {
+      if(id==='e01'&&['dual','english'].includes(variant))return englishActivities;
       const reading = id==='e01'||id==='e02'||id==='e03'||id==='f04'||id==='f01';
       const audio = id==='l02'||id==='b01'&&variant==='listening';
       return { Learn:'Study the bilingual strategy and worked example', Practise:'Try a set with strategy cues and feedback',
