@@ -1,8 +1,8 @@
 import { catalogue, stages, supportFor, demoPlans, defaultPlan } from './catalogue.mjs';
-import { parseRoute, parsePlan, planRoute, planSlug, moduleRoute, checkpointStatus, cleanProgress, stageRecommendation, studentSummary } from './journey.mjs';
+import { parseRoute, parsePlan, planRoute, planSlug, moduleRoute, checkpointStatus, cleanProgress, stageRecommendation, studentSummary } from './journey.mjs?v=full-20261201';
 import { blankState, openStorage } from './storage.mjs';
-import { moduleRegistry, isAvailable } from './modules.mjs';
-import { stopAudio } from './audio.mjs';
+import { moduleRegistry, isAvailable } from './modules.mjs?v=full-20261201';
+import { stopAudio } from './audio.mjs?v=full-20261201';
 
 const root = document.getElementById('main');
 const storage = openStorage();
@@ -14,7 +14,15 @@ const plan = () => parsePlan(state.plan);
 const key = (id,variant) => id + '~' + variant;
 function lookup(id,variant) {
   const progress = cleanProgress(state.progress[key(id,variant)], moduleRegistry[id].setIds(variant));
-  return { ...progress, ...checkpointStatus(progress.results,supportFor(id,variant).target) };
+  const rule=moduleRegistry[id].settings?.(variant) ?? {target:supportFor(id,variant).target,total:6,required:2};
+  const status=checkpointStatus(progress.results,rule.target,rule.required);
+  const samples=new Set(progress.results.filter(r=>r.mode===(rule.baseline?'baseline':'draft')).map(r=>r.set)).size;
+  const finished=rule.review||rule.baseline?samples>=rule.required:status.achieved;
+  const stretch=id==='l02'&&checkpointStatus(progress.results,5).achieved;
+  const confirmed=rule.review&&progress.results.filter(r=>r.mode==='draft'&&r.reviewed).length>=rule.required;
+  const objectiveLabel=rule.review?(confirmed?'Achieved · teacher feedback recorded by learner':samples?samples+' writing sample(s) recorded · teacher review':'Writing sample pending'):
+    rule.baseline?(samples?'Baseline recorded · teacher review':'Baseline pending'):stretch?'Achieved · Stretch (5/6)':status.achieved?'Achieved':'In progress';
+  return {...progress,...status,achieved:status.achieved||confirmed,finished,rule,samples,objectiveLabel};
 }
 const action = (url, label, style = '') => `<a class="button ${style}" href="${url}">${label}</a>`;
 const moduleLink = (id, variant, label = 'Open module', stage = 'Learn') => action(moduleRoute(id,variant,stage),label);
@@ -39,29 +47,29 @@ function home() {
     </div></section>`;
 }
 function library() {
-  root.innerHTML = '<header class="lesson-top"><h1>Module library</h1><p>Explore the programme by skill. L01 is available now.</p></header>' +
+  root.innerHTML = '<header class="lesson-top"><h1>Module library</h1><p>Explore the eleven modules by skill.</p></header>' +
     `<div class="catalogue">${Object.entries(catalogue).map(([id,mod]) => {
       const ready = isAvailable(id);
       const first = Object.keys(mod.variants)[0];
       return `<article class="card ${ready ? 'available' : ''}"><p class="eyebrow">${id.toUpperCase()} · ${mod.route}</p>
         <span class="status ${ready ? 'good' : ''}">${ready ? 'Available' : 'Planned'}</span><h2>${mod.title}</h2><p>${mod.objective}</p>
-        <div class="actions">${ready ? moduleLink(id,first,'Open L01') : action(moduleRoute(id,first),'View objective','secondary')}</div></article>`;
+        <div class="actions">${ready ? moduleLink(id,first,'Open module') : action(moduleRoute(id,first),'View objective','secondary')}</div></article>`;
     }).join('')}</div>`;
 }
 function journey(invalid) {
   const assignments = plan();
   const ready = assignments?.filter(([id]) => isAvailable(id)) ?? [];
-  const recommended = ready.find(([id,v]) => !lookup(id,v).achieved);
-  const completed = ready.filter(([id,v]) => lookup(id,v).achieved).length;
+  const recommended = ready.find(([id,v]) => !lookup(id,v).finished);
+  const completed = ready.filter(([id,v]) => lookup(id,v).finished).length;
   const nextStage = recommended && stageRecommendation(lookup(...recommended));
   root.innerHTML = `<header class="lesson-top"><h1>My Learning Journey</h1>
-     <p>Work through your priorities and see which objectives you’ve achieved.</p></header>
+     <p>Work through your priorities and see which objectives you’ve achieved.</p><div class="actions"><button type="button" id="export">Generate progress report</button></div><div id="export-pane"></div></header>
      ${invalid ? '<p class="feedback error" role="alert">This journey link could not be opened. Check the original link.</p>' : ''}
      ${assignments ? `<section class="panel"><h2>Up next</h2>
        ${recommended ? `<p>${catalogue[recommended[0]].variants[recommended[1]]} · ${nextStage}</p>
           <p>${moduleRegistry[recommended[0]].activities(recommended[1])[nextStage]}</p>
           ${moduleLink(...recommended,'Continue activity',nextStage)}` :
-       completed ? '<p>You’ve achieved the available objective in your plan.</p>' : '<p>Your assigned modules are planned. You can try L01 as extra practice in the meantime.</p>'}
+       completed ? '<p>You’ve completed the available steps. Check the objective status for each priority.</p>' : '<p>Your assigned modules are planned. You can try L01 as extra practice in the meantime.</p>'}
        ${ready.length ? '' : moduleLink('l01','weather','Try optional L01 practice')}
        </section><section class="section"><h2>Your priorities</h2>
        <ol class="plan stack">${assignments.map(([id,v],i) => {
@@ -71,10 +79,10 @@ function journey(invalid) {
          const p = ready ? lookup(id,v) : null;
          const value = p?.stages.length ?? 0;
          return `<li class="step-card"><span class="priority" aria-label="Priority ${i+1}">${i+1}</span><div>
-           <span class="status ${p?.achieved ? 'good' : ''}">${p?.achieved ? 'Objective achieved' : ready ? 'Available' : 'Planned'}</span>
+           <span class="status ${p?.achieved ? 'good' : ''}">${p?.finished ? p.objectiveLabel : ready ? 'Available' : 'Planned'}</span>
            <h3>${mod.title}</h3><p class="meta">${mod.variants[v]} · ${support.level}</p><p>${objective(id,v)}</p>
            <p class="meta">${support.explanation}</p>
-           ${ready ? `<progress value="${value}" max="5" aria-label="Stages completed"></progress><p class="meta">${value}/5 stages · ${p.checks}/2 independent checks passed</p>
+           ${ready ? `<progress value="${value}" max="5" aria-label="Stages completed"></progress><p class="meta">${value}/5 stages · ${p.rule.review||p.rule.baseline?p.samples+'/'+p.rule.required+' samples recorded':p.checks+'/'+p.rule.required+' independent checks passed'}</p>
                <details><summary>My activities</summary><ul>${stages.map(s => `<li><a href="${moduleRoute(id,v,s)}">${s} · ${moduleRegistry[id].activities(v)[s]}</a>${p.stages.includes(s) ? ' · Complete' : ''}</li>`).join('')}</ul></details>
                ${moduleLink(id,v,'Open lesson',stageRecommendation(p))}` : '<p class="meta">Activities will appear when this module opens.</p>'}
           </div></li>`;
@@ -85,7 +93,7 @@ function journey(invalid) {
      <section class="section panel settings"><h2>Progress on this device</h2>
        <label><input id="remember" type="checkbox" ${state.remember ? 'checked' : ''}> Remember my journey in this browser</label>
        <p id="storage-note" class="meta" role="status">${statusCopy()} Leave this off on a shared device.</p>
-       <div class="actions"><button type="button" class="secondary" id="export">Export progress for Teams</button></div><div id="export-pane"></div>
+
      </section>`;
   root.querySelector('#remember').addEventListener('change', event => {
     state.remember = event.currentTarget.checked;
@@ -95,19 +103,26 @@ function journey(invalid) {
   root.querySelector('#export').addEventListener('click', () => {
     const extras = Object.keys(state.progress).flatMap(slug => parsePlan(slug) ?? [])
       .filter(([id,v]) => isAvailable(id) && !assignments?.some(([a,b]) => a===id && b===v));
-    const summary = studentSummary([...(assignments ?? []), ...extras],lookup,isAvailable);
+    const reportPlan=[...(assignments ?? []), ...extras];
     const pane = root.querySelector('#export-pane');
-    pane.innerHTML = `<label class="section" for="summary">Copy this summary into your private Teams assignment</label>
+    pane.innerHTML = `<div class="panel section"><label for="report-name">Student name or school identifier (optional)</label><input id="report-name" maxlength="90" autocomplete="off"><p class="meta">Added only to this copy of the report.</p><label class="section" for="summary">Copy this summary into your private Teams assignment</label>
       <textarea id="summary" readonly></textarea><div class="actions"><button id="copy" type="button">Copy summary</button>
-      <a class="button secondary" id="file" download="learning-progress.txt">Download text file</a></div><p id="copy-status" role="status"></p>`;
+      <a class="button secondary" id="file" download="learning-progress.txt">Download .txt for Teams</a></div><p id="copy-status" role="status"></p></div>`;
     const field = pane.querySelector('#summary');
-    field.value = summary;
-    field.focus();
-    const url = URL.createObjectURL(new Blob([summary],{type:'text/plain;charset=utf-8'}));
-    pane.querySelector('#file').href = url;
-    pane.querySelector('#copy').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(summary); pane.querySelector('#copy-status').textContent = 'Summary copied.'; }
-      catch { field.focus(); field.select(); pane.querySelector('#copy-status').textContent = 'Select and copy the summary manually.'; }
+    const name=pane.querySelector('#report-name');
+    name.focus();
+    let url;
+    function updateReport(){
+      field.value=studentSummary(reportPlan,lookup,isAvailable,{name:name.value,assignedCount:assignments?.length??0});
+      if(url)URL.revokeObjectURL(url);
+      url=URL.createObjectURL(new Blob([field.value],{type:'text/plain;charset=utf-8'}));
+      pane.querySelector('#file').href=url;
+    }
+    name.addEventListener('input',updateReport);
+    updateReport();
+    pane.querySelector('#copy').addEventListener('click',async()=>{
+      try{await navigator.clipboard.writeText(field.value);pane.querySelector('#copy-status').textContent='Report copied.';}
+      catch{field.focus();field.select();pane.querySelector('#copy-status').textContent='Select and copy the report manually.';}
     });
   });
 }
@@ -120,12 +135,12 @@ function modulePage({id,variant,stage}) {
     return;
   }
   const p = lookup(id,variant);
-  root.innerHTML = `<header class="lesson-top"><p class="eyebrow">Listening support · L01</p><h1>${m.variants[variant]}</h1>
-    <p>${m.objective} <strong class="es-line" lang="es">Localiza el dato exacto que pide la pregunta.</strong></p></header>
+  root.innerHTML = `<header class="lesson-top"><p class="eyebrow">${m.route} · ${id.toUpperCase()}</p><h1>${m.variants[variant]}</h1>
+    <p>${m.objective} ${id==='l01'?'<strong class="es-line" lang="es">Localiza el dato exacto que pide la pregunta.</strong>':''}</p></header>
     <nav class="stage-tabs" aria-label="Lesson stages">${stages.map(s => `<a ${s===stage ? 'aria-current="step"' : ''} class="${p.stages.includes(s)?'done':''}" href="${moduleRoute(id,variant,s)}">${s}</a>`).join('')}</nav>
     <div class="lesson-grid"><article class="lesson-card" data-lesson></article><aside class="panel aside">
     <p class="eyebrow">${support.level}</p><h3>Your learning goal</h3><p>${support.explanation}.</p>
-    <p class="meta">Checkpoint target · ${support.target}/6 in two fresh sets</p>
+    <p class="meta">${p.rule.review?'Teacher-reviewed writing samples':p.rule.baseline?'Independent starting sample':`Checkpoint target · ${p.rule.target}/${p.rule.total} in ${p.rule.required} fresh sets`}</p>
     ${action('#/journey','My journey','secondary')}
     </aside></div>`;
   moduleRegistry[id].mount(root,{variant,stage,progress:p,save(updated){
