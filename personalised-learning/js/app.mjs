@@ -53,12 +53,14 @@ function journey(invalid) {
   const ready = assignments?.filter(([id]) => isAvailable(id)) ?? [];
   const recommended = ready.find(([id,v]) => !lookup(id,v).achieved);
   const completed = ready.filter(([id,v]) => lookup(id,v).achieved).length;
+  const nextStage = recommended && stageRecommendation(lookup(...recommended));
   root.innerHTML = `<header class="lesson-top"><h1>My Learning Journey</h1>
      <p>Work through your priorities and see which objectives you’ve achieved.</p></header>
      ${invalid ? '<p class="feedback error" role="alert">This journey link could not be opened. Check the original link.</p>' : ''}
      ${assignments ? `<section class="panel"><h2>Up next</h2>
-       ${recommended ? `<p>${catalogue.l01.variants[recommended[1]]} · ${stageRecommendation(lookup(...recommended))}</p>
-          ${moduleLink(...recommended,'Continue activity',stageRecommendation(lookup(...recommended)))}` :
+       ${recommended ? `<p>${catalogue[recommended[0]].variants[recommended[1]]} · ${nextStage}</p>
+          <p>${moduleRegistry[recommended[0]].activities(recommended[1])[nextStage]}</p>
+          ${moduleLink(...recommended,'Continue activity',nextStage)}` :
        completed ? '<p>You’ve achieved the available objective in your plan.</p>' : '<p>Your assigned modules are planned. You can try L01 as extra practice in the meantime.</p>'}
        ${ready.length ? '' : moduleLink('l01','weather','Try optional L01 practice')}
        </section><section class="section"><h2>Your priorities</h2>
@@ -73,7 +75,7 @@ function journey(invalid) {
            <h3>${mod.title}</h3><p class="meta">${mod.variants[v]} · ${support.level}</p><p>${objective(id,v)}</p>
            <p class="meta">${support.explanation}</p>
            ${ready ? `<progress value="${value}" max="5" aria-label="Stages completed"></progress><p class="meta">${value}/5 stages · ${p.checks}/2 independent checks passed</p>
-               <details><summary>My activities</summary><ul>${stages.map(s => `<li><a href="${moduleRoute(id,v,s)}">${s}</a>${p.stages.includes(s) ? ' · Complete' : ''}</li>`).join('')}</ul></details>
+               <details><summary>My activities</summary><ul>${stages.map(s => `<li><a href="${moduleRoute(id,v,s)}">${s} · ${moduleRegistry[id].activities(v)[s]}</a>${p.stages.includes(s) ? ' · Complete' : ''}</li>`).join('')}</ul></details>
                ${moduleLink(id,v,'Open lesson',stageRecommendation(p))}` : '<p class="meta">Activities will appear when this module opens.</p>'}
           </div></li>`;
        }).join('')}</ol></section>` :
